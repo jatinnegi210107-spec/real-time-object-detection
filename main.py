@@ -1,23 +1,22 @@
+
 from src.detector import ObjectDetector
 
 
 def main():
 
-    print("REAL-TIME OBJECT DETECTION & TRACKING")
+    print("STARTING LIVE WEBCAM DETECTION")
 
     detector = ObjectDetector(
         model_path="yolo11n.pt",
         confidence=0.25
     )
 
-    video_path = "datasets/test_video.mp4"
-
-    detector.track_video(
-        video_path=video_path,
-        output_path="outputs/tracked_video.mp4",
-        show=True
+    detector.detect_webcam(
+        camera_index=0,
+        save_output=False
     )
 
 
 if __name__ == "__main__":
     main()
+

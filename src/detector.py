@@ -297,4 +297,156 @@ class ObjectDetector:
         print("Output saved at:", output_path)
 
         return output_path
+    
+    def detect_webcam(
+        self,
+        camera_index=0,
+        save_output=False
+    ):
+
+        # Open laptop webcam
+        cap = cv2.VideoCapture(camera_index, cv2.CAP_DSHOW)
+        print("Camera opened:", cap.isOpened())
+
+        if not cap.isOpened():
+            raise RuntimeError(
+                "Could not access webcam. Check camera permissions."
+            )
+
+        # Get webcam resolution
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+        # Optional video recording
+        writer = None
+
+        if save_output:
+
+            os.makedirs("outputs", exist_ok=True)
+
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+            writer = cv2.VideoWriter(
+                "outputs/webcam_tracking.mp4",
+                fourcc,
+                20.0,
+                (width, height)
+            )
+
+            if not writer.isOpened():
+                cap.release()
+                raise RuntimeError("Could not create webcam output")
+
+        # Store unique person IDs
+        unique_person_ids = set()
+
+        print("Webcam started!")
+        print("Press Q to quit.")
+
+        try:
+            while True:
+
+                # Read webcam frame
+                success, frame = cap.read()
+
+                if not success:
+                    print("Camera frame not received. Retrying...")
+                    continue
+
+                start_time = time.perf_counter()
+
+                # YOLO11 + ByteTrack
+                results = self.model.track(
+                    source=frame,
+                    persist=True,
+                    tracker="bytetrack.yaml",
+                    conf=self.confidence,
+                    device=self.device,
+                    verbose=False
+                )
+
+                result = results[0]
+
+                # Draw boxes and tracking IDs
+                annotated_frame = result.plot()
+
+                # Extract tracking IDs
+                if (
+                    result.boxes is not None
+                    and result.boxes.id is not None
+                ):
+
+                    track_ids = (
+                        result.boxes.id.int().cpu().tolist()
+                    )
+
+                    class_ids = (
+                        result.boxes.cls.int().cpu().tolist()
+                    )
+
+                    for track_id, class_id in zip(
+                        track_ids, class_ids
+                    ):
+
+                        class_name = self.model.names[class_id]
+
+                        if class_name == "person":
+                            unique_person_ids.add(track_id)
+
+                # Calculate FPS
+                elapsed = time.perf_counter() - start_time
+                fps = 1.0 / max(elapsed, 1e-9)
+
+                # Display FPS
+                cv2.putText(
+                    annotated_frame,
+                    f"FPS: {fps:.2f}",
+                    (20, 40),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    (0, 255, 0),
+                    2
+                )
+
+                # Display person count
+                cv2.putText(
+                    annotated_frame,
+                    f"Person tracks: {len(unique_person_ids)}",
+                    (20, 75),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    (0, 255, 0),
+                    2
+                )
+
+                # Save frame if recording enabled
+                if writer is not None:
+                    writer.write(annotated_frame)
+
+                # Display webcam
+                cv2.imshow(
+                    "Real-Time Object Detection",
+                    annotated_frame
+                )
+
+                # Press Q to exit
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    break
+
+        finally:
+
+            cap.release()
+
+            if writer is not None:
+                writer.release()
+
+            cv2.destroyAllWindows()
+
+        print("\nWebcam stopped!")
+        print("Unique person track IDs:", len(unique_person_ids))
+
+        if save_output:
+            print("Recording saved: outputs/webcam_tracking.mp4")
+
+
 
