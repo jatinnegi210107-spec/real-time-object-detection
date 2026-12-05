@@ -1,0 +1,28 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Model weights
+*.pt
+*.pth
+
+# Generated outputs
+outputs/*
+!outputs/.gitkeep
+
+# Datasets
+datasets/*
+!datasets/README.md
+
+# Private credentials
+.env
+
+# VS Code settings
+.vscode/
+
+# Sample downloaded image
+bus.jpg
